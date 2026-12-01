@@ -16,8 +16,8 @@ Cli binaries can be found in our [Releases Pages](https://github.com/rancher/mac
 ## Issues
 
 For historical context you can read the [Docker Machine Issues](https://github.com/docker/machine/issues)
-but all new issues created for Rancher Machine will need to be created 
-in [Rancher](https://github.com/rancher/rancher/issues) 
+but all new issues created for Rancher Machine will need to be created
+in [Rancher](https://github.com/rancher/rancher/issues)
 
 ## Driver Plugins
 
@@ -33,7 +33,7 @@ docs repo](https://github.com/docker/docker.github.io/blob/master/machine/AVAILA
 * Tags from `master` are consumed by Rancher's `main` branch.
 * Each Rancher release line has a corresponding `release/vX.Y` branch, created from `master`.
 * Release branches only receive bug fixes and security patches.
-* Release branch tags increment only the patch suffix (`.x`). 
+* Release branch tags increment only the patch suffix (`.x`).
   * For example, in the `release/v2.14` branch: `v0.15.0-rancher142.2`, `v0.15.0-rancher142.3`, `v0.15.0-rancher142.4`
 * Release candidates (RCs) may also be created from release branches before a stable release.
 * Release candidates (RCs) tag format is `vX.Y.Z-rancherN-rc.M` where `M` is incremented for each new RC.
@@ -41,6 +41,7 @@ docs repo](https://github.com/docker/docker.github.io/blob/master/machine/AVAILA
 | Machine Branch  | Rancher Release Line | Tag Format             |
 |-----------------|----------------------|------------------------|
 | `master`        | `main`               | `vX.Y.Z-rancherN`      |
+| `release/v2.16` | `v2.16`              | `v0.15.0-rancher146.x` |
 | `release/v2.15` | `v2.15`              | `v0.15.0-rancher145.x` |
 | `release/v2.14` | `v2.14`              | `v0.15.0-rancher142.x` |
 | `release/v2.13` | `v2.13`              | `v0.15.0-rancher137.x` |
@@ -57,6 +58,15 @@ configured release branches.
 * On release branches, tags use the branch's dotted tag series from the table above
   and increment the dotted suffix before adding `-rc.0`.
 * Stable releases are still created **manually**.
+
+#### Enabling automation on a new branch
+
+1. Create a branch from the "un-rc" tag of the form `release/v2.XX` and push to upstream
+2. Tag the first dot release of the form `v0.15.0-rancherXXX.1-rc.0` to "seed" the automation script
+3. Update the renovate config on `master` to point at the new branch
+4. Update the `release.yml` github workflow to properly dispatch based on this new branch
+5. Update the `daily-rc-tag.yml` github workflow to look at the new branch with accompanying pattern
+6. Update the updatecli config on `rancher/rancher` to filter based on the tag name when looking for updates so it doesn't always pull the latest
 
 ## Releasing a New Version
 
