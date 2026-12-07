@@ -158,7 +158,7 @@ jobs:
             v0.15.0-rancher145.*) rancher_ref=release/v2.15 ;;
             v0.15.0-rancher142.*) rancher_ref=release/v2.14 ;;
             v0.15.0-rancher137.*) rancher_ref=release/v2.13 ;;
-            v0.15.0-rancher146*) rancher_ref=main           ;;
+            v0.15.0-rancher146.*) rancher_ref=release/v2.16 ;;
             *) rancher_ref=notfound ;;
           esac
 
