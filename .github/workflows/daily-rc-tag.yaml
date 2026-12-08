@@ -18,6 +18,8 @@ jobs:
         include:
           - ref: master
             base_pattern: 'v0\.15\.0-rancher'
+          - ref: release/v2.16
+            base_pattern: 'v0\.15\.0-rancher146\.'
           - ref: release/v2.15
             base_pattern: 'v0\.15\.0-rancher145\.'
           - ref: release/v2.14
