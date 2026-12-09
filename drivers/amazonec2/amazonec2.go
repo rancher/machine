@@ -912,12 +912,16 @@ func (d *Driver) innerCreate() error {
 			}
 			maybeInstanceId := resolvedSpotInstance.SpotInstanceRequests[0].InstanceId
 			if maybeInstanceId != nil {
+				// Record the id now so Remove terminates the instance if it never resolves;
+				// canceling the spot request alone leaves it running.
+				d.InstanceId = *maybeInstanceId
 				var instances *ec2.DescribeInstancesOutput
 				instances, err = d.getClient().DescribeInstances(&ec2.DescribeInstancesInput{
 					InstanceIds: []*string{maybeInstanceId},
 				})
 				if err != nil {
 					// Retry if we get an id from spot instance but EC2 doesn't recognize it yet; see above, eventual consistency possible
+					time.Sleep(5 * time.Second)
 					continue
 				}
 				instance = instances.Reservations[0].Instances[0]
