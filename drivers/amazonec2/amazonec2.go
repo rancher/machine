@@ -877,7 +877,10 @@ func (d *Driver) innerCreate() error {
 		if err != nil {
 			return fmt.Errorf("error request spot instance: %s", err)
 		}
-		d.spotInstanceRequestId = *res.Instances[0].SpotInstanceRequestId
+		instance = res.Instances[0]
+		// Record the id now so Remove terminates the instance; canceling the spot request alone leaves it running.
+		d.InstanceId = *instance.InstanceId
+		d.spotInstanceRequestId = *instance.SpotInstanceRequestId
 
 		log.Info("Waiting for spot instance...")
 		for i := 0; i < 3; i++ {
@@ -897,39 +900,6 @@ func (d *Driver) innerCreate() error {
 			break
 		}
 		log.Infof("Created spot instance request %v", d.spotInstanceRequestId)
-		// resolve instance id
-		for i := 0; i < 3; i++ {
-			// Even though the waiter succeeded, eventual consistency means we could
-			// get a describe output that does not include this information. Try a
-			// few times just in case
-			var resolvedSpotInstance *ec2.DescribeSpotInstanceRequestsOutput
-			resolvedSpotInstance, err = d.getClient().DescribeSpotInstanceRequests(&ec2.DescribeSpotInstanceRequestsInput{
-				SpotInstanceRequestIds: []*string{&d.spotInstanceRequestId},
-			})
-			if err != nil {
-				// Unexpected; no need to retry
-				return fmt.Errorf("error describing previously made spot instance request: %v", err)
-			}
-			maybeInstanceId := resolvedSpotInstance.SpotInstanceRequests[0].InstanceId
-			if maybeInstanceId != nil {
-				var instances *ec2.DescribeInstancesOutput
-				instances, err = d.getClient().DescribeInstances(&ec2.DescribeInstancesInput{
-					InstanceIds: []*string{maybeInstanceId},
-				})
-				if err != nil {
-					// Retry if we get an id from spot instance but EC2 doesn't recognize it yet; see above, eventual consistency possible
-					continue
-				}
-				instance = instances.Reservations[0].Instances[0]
-				err = nil
-				break
-			}
-			time.Sleep(5 * time.Second)
-		}
-
-		if err != nil {
-			return fmt.Errorf("error resolving spot instance to real instance: %v", err)
-		}
 	} else {
 		log.Debug("Building tags for instance creation")
 		resourceTags := d.buildResourceTags([]string{

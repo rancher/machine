@@ -598,3 +598,42 @@ func TestInvalidAMI(t *testing.T) {
 
 	assert.Error(t, err)
 }
+
+// RunInstances returns the spot instance id even when the rest of the create fails.
+type fakeEC2SpotFails struct {
+	*fakeEC2
+	terminated []string
+}
+
+func (f *fakeEC2SpotFails) RunInstances(*ec2.RunInstancesInput) (*ec2.Reservation, error) {
+	return &ec2.Reservation{Instances: []*ec2.Instance{{InstanceId: aws.String("i-1"), SpotInstanceRequestId: aws.String("sir-1")}}}, nil
+}
+
+func (f *fakeEC2SpotFails) WaitUntilSpotInstanceRequestFulfilled(*ec2.DescribeSpotInstanceRequestsInput) error {
+	return errors.New("RequestLimitExceeded")
+}
+
+func (f *fakeEC2SpotFails) TerminateInstances(in *ec2.TerminateInstancesInput) (*ec2.TerminateInstancesOutput, error) {
+	f.terminated = append(f.terminated, aws.StringValue(in.InstanceIds[0]))
+	return &ec2.TerminateInstancesOutput{}, nil
+}
+
+func (f *fakeEC2SpotFails) CancelSpotInstanceRequests(*ec2.CancelSpotInstanceRequestsInput) (*ec2.CancelSpotInstanceRequestsOutput, error) {
+	return &ec2.CancelSpotInstanceRequestsOutput{}, nil
+}
+
+func TestCreateSpotFailureTerminatesInstance(t *testing.T) {
+	fake := &fakeEC2SpotFails{}
+	driver := NewCustomTestDriver(fake)
+	driver.StorePath = t.TempDir()
+	driver.ExistingKey = true
+	driver.KeyName = "existing"
+	driver.SSHPrivateKeyPath = filepath.Join(driver.StorePath, "key")
+	driver.SecurityGroupNames = nil
+	driver.RequestSpotInstance = true
+	assert.NoError(t, os.MkdirAll(filepath.Dir(driver.GetSSHKeyPath()), 0700))
+	assert.NoError(t, os.WriteFile(driver.SSHPrivateKeyPath, []byte("key"), 0600))
+
+	assert.Error(t, driver.Create())
+	assert.Equal(t, []string{"i-1"}, fake.terminated)
+}
