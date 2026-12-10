@@ -599,39 +599,31 @@ func TestInvalidAMI(t *testing.T) {
 	assert.Error(t, err)
 }
 
-// EC2 can return the spot instance id before DescribeInstances knows it.
-type fakeEC2SpotNotFound struct {
+// RunInstances returns the spot instance id even when the rest of the create fails.
+type fakeEC2SpotFails struct {
 	*fakeEC2
 	terminated []string
 }
 
-func (f *fakeEC2SpotNotFound) RunInstances(*ec2.RunInstancesInput) (*ec2.Reservation, error) {
-	return &ec2.Reservation{Instances: []*ec2.Instance{{SpotInstanceRequestId: aws.String("sir-1")}}}, nil
+func (f *fakeEC2SpotFails) RunInstances(*ec2.RunInstancesInput) (*ec2.Reservation, error) {
+	return &ec2.Reservation{Instances: []*ec2.Instance{{InstanceId: aws.String("i-1"), SpotInstanceRequestId: aws.String("sir-1")}}}, nil
 }
 
-func (f *fakeEC2SpotNotFound) WaitUntilSpotInstanceRequestFulfilled(*ec2.DescribeSpotInstanceRequestsInput) error {
-	return nil
+func (f *fakeEC2SpotFails) WaitUntilSpotInstanceRequestFulfilled(*ec2.DescribeSpotInstanceRequestsInput) error {
+	return errors.New("RequestLimitExceeded")
 }
 
-func (f *fakeEC2SpotNotFound) DescribeSpotInstanceRequests(*ec2.DescribeSpotInstanceRequestsInput) (*ec2.DescribeSpotInstanceRequestsOutput, error) {
-	return &ec2.DescribeSpotInstanceRequestsOutput{SpotInstanceRequests: []*ec2.SpotInstanceRequest{{InstanceId: aws.String("i-1")}}}, nil
-}
-
-func (f *fakeEC2SpotNotFound) DescribeInstances(*ec2.DescribeInstancesInput) (*ec2.DescribeInstancesOutput, error) {
-	return nil, errors.New("InvalidInstanceID.NotFound: The instance ID 'i-1' does not exist")
-}
-
-func (f *fakeEC2SpotNotFound) TerminateInstances(in *ec2.TerminateInstancesInput) (*ec2.TerminateInstancesOutput, error) {
+func (f *fakeEC2SpotFails) TerminateInstances(in *ec2.TerminateInstancesInput) (*ec2.TerminateInstancesOutput, error) {
 	f.terminated = append(f.terminated, aws.StringValue(in.InstanceIds[0]))
 	return &ec2.TerminateInstancesOutput{}, nil
 }
 
-func (f *fakeEC2SpotNotFound) CancelSpotInstanceRequests(*ec2.CancelSpotInstanceRequestsInput) (*ec2.CancelSpotInstanceRequestsOutput, error) {
+func (f *fakeEC2SpotFails) CancelSpotInstanceRequests(*ec2.CancelSpotInstanceRequestsInput) (*ec2.CancelSpotInstanceRequestsOutput, error) {
 	return &ec2.CancelSpotInstanceRequestsOutput{}, nil
 }
 
-func TestCreateSpotTerminatesUnresolvedInstance(t *testing.T) {
-	fake := &fakeEC2SpotNotFound{}
+func TestCreateSpotFailureTerminatesInstance(t *testing.T) {
+	fake := &fakeEC2SpotFails{}
 	driver := NewCustomTestDriver(fake)
 	driver.StorePath = t.TempDir()
 	driver.ExistingKey = true
